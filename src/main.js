@@ -47,13 +47,15 @@ const icons = {
   train,
   road,
 }
-const layers = { city: true, names: true, water: true, borders: true, rail: false, road: false }
+const layers = { city: true, names: true, water: true, borders: true, counties: false, rail: false, road: false }
+const layerButtons = new Map()
 let map, borderSwitch
 for (const [key, name, icon, color] of [
   ['city', '城市标注', 'city', '#ffcc79'],
   ['names', '山川地貌名称', 'pin', '#97dcb9'],
   ['water', '河流湖泊', 'water', '#56baff'],
   ['borders', '行政区界', 'borders', '#bab0ff'],
+  ['counties', '区县边界', 'borders', '#b9c8ff'],
   ['rail', '主要铁路', 'train', '#fc8889'],
   ['road', '主要公路', 'road', '#ffb454'],
 ]) {
@@ -74,8 +76,15 @@ for (const [key, name, icon, color] of [
     map?.refreshLayers?.()
     map?.update()
   }
+  layerButtons.set(key, btn)
   $('switches').append(btn)
 }
+layers.sync = (key) => {
+  const btn = layerButtons.get(key)
+  if (!btn) return
+  btn.setAttribute('aria-checked', layers[key])
+}
+
 for (const el of document.querySelectorAll('[data-icon]')) el.innerHTML = icons[el.dataset.icon]
 const compact = matchMedia('(max-width:760px), (max-height:540px)')
 function expand(open) {

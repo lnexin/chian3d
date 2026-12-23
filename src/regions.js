@@ -115,15 +115,15 @@ export async function createRegions(heightAt) {
     $('area-level').textContent = levels[region.level]
   }
 
-  function draw(ctx, v, enabled) {
+  function draw(ctx, v, layers) {
     const provinceFocus = v.focusProvince
     const cityFocus = v.focusCity
     const countyFocus = v.focusCounty
-    const level = v.model || countyFocus || cityFocus ? 2 : provinceFocus ? 1 : 0
+    const level = v.model ? (layers.counties ? 2 : 1) : countyFocus || cityFocus ? 2 : provinceFocus ? 1 : 0
     $('boundary-level').textContent = levels[level]
     paths.clear()
     const districts = []
-    if (!enabled) {
+    if (!layers.borders) {
       select(null)
       return districts
     }
@@ -145,7 +145,7 @@ export async function createRegions(heightAt) {
       }
     }
     if (cityFocus) for (const region of groups[2]) if (region.parent === cityFocus) add('county', region)
-    if (v.model && v.region) for (const region of groups[2]) if (isWithin(region, v.region)) add('county', region)
+    if (v.model && layers.counties && v.region) for (const region of groups[2]) if (isWithin(region, v.region)) add('county', region)
     if (countyFocus) add('county', countyFocus)
     if (v.region && !visible.province.includes(v.region) && !visible.city.includes(v.region) && !visible.county.includes(v.region)) {
       add(v.region.level === 0 ? 'province' : v.region.level === 1 ? 'city' : 'county', v.region)

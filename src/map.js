@@ -286,15 +286,14 @@ export async function createMap(layers) {
     }
   }
   function reliefHeight() {
-    // The slider is intentionally allowed to reach 10× for terrain analysis.
-    // Above 3× use a softer curve so a highland remains legible without
-    // turning the whole map into a wall or pushing the surface out of frame.
-    const value = clamp(v.exaggeration, 0, 10)
-    const visual = value <= 3 ? value : 3 + (value - 3) * 0.55
+    // Keep the slider's 10× value visually honest. The previous soft curve
+    // capped the effective relief at about 6.85×, which made the highest
+    // setting look almost unchanged on a national view.
+    const visual = clamp(v.exaggeration, 0, 10)
     // 8160 m in the 1.25 km Lambert grid is 6.528 units. Exaggerate the
     // overview only, tapering to physical scale as the user approaches.
     return v.model
-      ? Math.min(v.model.span * 0.15, 7 + v.model.span * 0.028) * Math.min(visual, 6.85)
+      ? Math.min(v.model.span * 0.15, 7 + v.model.span * 0.028) * visual
       : visual *
           (6.528 + 53 / Math.pow(Math.max(1, v.zoom), 1.45)) *
           clamp(Math.cos(v.pitch) / 0.67, 0.55, 1)
@@ -386,7 +385,7 @@ export async function createMap(layers) {
     // boundaries and crisp river/road strokes instead of becoming a bare DEM.
     if (Math.cos(v.pitch) > 0.095) {
       const waterNames = v.level ? lines(labels, v, layers) : []
-      const districts = regions.draw(labels, v, layers.borders)
+      const districts = regions.draw(labels, v, layers)
       annotate(labels, v, places, regions, layers, districts, waterNames)
     }
     if (trail.length) {
@@ -529,7 +528,13 @@ export async function createMap(layers) {
       pitch: v.pitch,
       zoom: v.zoom,
       exaggeration: v.exaggeration,
+      counties: layers.counties,
     }
+    // A province model starts with city borders only. A city/county model
+    // opens its next administrative level by default; the layer switch can
+    // still turn county borders off while the model is open.
+    layers.counties = region.level > 0
+    layers.sync?.('counties')
     v.model = buildModel(region, lines, layers)
     Object.assign(v, { x: region.cx, y: region.cy, z: region.h, exaggeration: v.exaggeration || 3 })
     $('model-name').textContent = region.name
@@ -543,6 +548,8 @@ export async function createMap(layers) {
   function exitModel() {
     if (!v.model) return
     stopZoom()
+    layers.counties = saved.counties
+    layers.sync?.('counties')
     Object.assign(v, saved, { model: null })
     saved = background = null
     $('model-controls').hidden = true
