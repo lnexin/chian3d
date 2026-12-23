@@ -174,7 +174,7 @@ export async function createRegions(heightAt) {
     paint('city', '#fffdf3cc', 1.35)
     paint('province', '#b9d5e6aa', 1.25)
 
-    if (current) {
+    if (current && !v.model) {
       const path = paths.get(current) || screenPath(current, v)
       if (path) {
         ctx.fillStyle = 'rgba(255,44,47,.28)'
