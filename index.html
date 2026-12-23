@@ -1,0 +1,143 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#0b1725" />
+    <link rel="icon" href="%BASE_URL%peak.svg" />
+    <title>中国三维地形图 · China Terrain Atlas</title>
+  </head>
+  <body>
+    <main
+      id="map"
+      tabindex="0"
+      aria-label="中国地形图，方向键平移，加减键缩放，按住 Shift 和方向键旋转或倾斜"
+    >
+      <canvas id="ocean"></canvas><canvas id="terrain"></canvas><canvas id="labels"></canvas>
+      <div id="status" role="status">正在加载地形…</div>
+    </main>
+    <output id="orbit-info" aria-label="旋转视角" aria-live="off" hidden></output>
+    <header>
+      <div class="brand">
+        <img src="%BASE_URL%peak.svg" alt="" />
+        <div>
+          <h1>中国三维地形图</h1>
+          <div lang="en">CHINA TERRAIN ATLAS</div>
+        </div>
+      </div>
+      <div class="tools">
+        <div id="search" class="panel">
+          <button data-icon="search" aria-label="搜索" id="find"></button>
+          <input
+            id="query"
+            placeholder="搜索省市、区县"
+            aria-label="搜索省市、区县"
+            autocomplete="off"
+            maxlength="40"
+          />
+          <kbd>/</kbd><button data-icon="x" aria-label="清空搜索" id="clear" hidden></button>
+          <div id="results" class="panel" hidden></div>
+        </div>
+        <button class="panel" id="fullscreen" data-icon="maximize" title="全屏显示"></button>
+        <button class="panel" id="help" data-icon="help-circle" title="操作帮助"></button>
+      </div>
+    </header>
+    <aside class="panel" id="layers">
+      <button id="fold" aria-expanded="true" aria-controls="options" aria-label="图层管理">
+        <i data-icon="stack-2"></i><span>图层管理</span><i data-icon="chevron-up"></i>
+      </button>
+      <div id="options">
+        <div id="switches"></div>
+        <div class="height">
+          <label for="exaggeration"
+            ><i data-icon="mountain"></i>地形起伏<output id="factor" for="exaggeration"></output
+          ></label>
+          <input
+            aria-label="地形起伏"
+            id="exaggeration"
+            type="range"
+            min="0"
+            max="10"
+            step="0.1"
+            value="3"
+          />
+        </div>
+      </div>
+    </aside>
+    <nav aria-label="地图视角">
+      <button id="compass" title="重置为二维正北视角" aria-label="重置为二维正北视角" class="panel">
+        <span><b>N</b><i></i></span>
+      </button>
+      <div class="panel group">
+        <button data-icon="plus" id="zoomIn" title="放大"></button>
+        <button data-icon="minus" id="zoomOut" title="缩小"></button>
+      </div>
+      <button id="dimension" class="panel" title="切换到二维地图">3D</button>
+      <button id="home" class="panel" data-icon="home" title="恢复全国视图"></button>
+    </nav>
+    <section id="selection" class="panel" aria-label="已选行政区" aria-live="polite" hidden>
+      <span id="area-level"></span>
+      <div><small id="area-parent"></small><strong id="area-name"></strong></div>
+      <button id="area-model" data-icon="box" title="悬浮查看三维模型"></button>
+      <button id="area-zoom" data-icon="zoom-in" title="放大查看选区"></button>
+      <button id="area-close" data-icon="x" title="取消选择"></button>
+    </section>
+    <section id="model-controls" aria-label="悬浮三维模型" hidden>
+      <div class="model-heading panel">
+        <i data-icon="box"></i>
+        <div><small>区域三维模型</small><strong id="model-name"></strong></div>
+        <button id="model-exit" title="返回地图" data-icon="x"></button>
+      </div>
+      <div class="model-tips">拖动旋转 · 滚轮或双指缩放 · Esc 返回地图</div>
+    </section>
+    <section id="legend" aria-label="高程图例">
+      <div>海拔高度 <small>（米）</small></div>
+      <div class="ramp"></div>
+      <div class="ticks">
+        <span>0</span><span>500</span><span>1500</span><span>3000</span><span>5000</span><span>8000+</span>
+      </div>
+    </section>
+    <div class="inset" role="region" aria-label="南海诸岛">
+      <img src="%BASE_URL%data/inset.png" alt="南海诸岛位置示意图" /><span>南海诸岛</span>
+    </div>
+    <footer>
+      <div class="hints">
+        <span><i data-icon="mouse"></i>滚轮缩放</span><span><i data-icon="hand-move"></i>右键平移</span
+        ><span><i data-icon="rotate-3d"></i>左键旋转</span>
+      </div>
+      <div id="scale"></div>
+    </footer>
+    <dialog closedby="any" aria-labelledby="help-title">
+      <div class="dialog-heading">
+        <h2 id="help-title">操作帮助</h2>
+        <button id="close" title="关闭" data-icon="x"></button>
+      </div>
+      <dl>
+        <dt>缩放</dt>
+        <dd>滚轮以光标所在位置缩放，也可双指捏合或按 + / − 键。</dd>
+        <dt>平移</dt>
+        <dd>右键拖动、双指同向拖动或按方向键</dd>
+        <dt>旋转与俯仰</dt>
+        <dd>
+          左键或单指拖动绕屏幕中心旋转。左右连续旋转 360°，上下从 −90° 到 +90°，不进入地下。松开即停止。按住
+          Shift 或中键拖动可绕指定位置旋转。
+        </dd>
+        <dt>视角复位</dt>
+        <dd>点击地图后，按 N 朝北，U 俯视，R 或点击指南针恢复二维正北。按空格停止滚轮缩放。</dd>
+        <dt>行政区界</dt>
+        <dd>
+          单击选中，点击空白或按 Esc 取消。放大到 2.2 倍显示市界，7 倍显示区县界。部分地区仅提供上级边界。
+        </dd>
+        <dt>悬浮模型</dt>
+        <dd>双击区域或点击选区的立方体按钮。拖动模型可向任意方向翻转，滚轮缩放，按 Esc 返回地图。</dd>
+        <dt>定位</dt>
+        <dd>搜索省份、城市或区县，点击主页按钮恢复全国视图。</dd>
+      </dl>
+      <p>地形：Mapzen / AWS Terrain Tiles。行政区划与城市：阿里云 DataV。水系和交通：Natural Earth。</p>
+      <p>
+        地形起伏为视觉增强系数。高程分色结合地貌调整，南海诸岛为独立示意附图。线路为概览数据，不用于导航或测绘。
+      </p>
+    </dialog>
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>

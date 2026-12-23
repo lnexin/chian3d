@@ -1,0 +1,7 @@
+node_modules/
+dist/
+.data/
+venv/
+test-results/
+.DS_Store
+__pycache__/

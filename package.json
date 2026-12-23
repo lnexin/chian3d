@@ -1,0 +1,20 @@
+{
+  "name": "shanhe-atlas",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "offline": "npm run build && node scripts/offline.mjs",
+    "preview": "vite preview",
+    "test": "npm run offline && playwright test"
+  },
+  "devDependencies": {
+    "@axe-core/playwright": "^4.14.1",
+    "@playwright/test": "^1.66.1",
+    "vite": "^8.4.5"
+  },
+  "dependencies": {
+    "@tabler/icons": "^3.61.0"
+  }
+}
