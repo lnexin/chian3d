@@ -774,6 +774,11 @@ dialog p {
   color: #b6cbda;
   line-height: 16px;
 }
+#selection #area-hint {
+  color: #8da9bb;
+  font-size: 10px;
+  line-height: 14px;
+}
 #area-level {
   font-size: 12px;
   color: #ff9494;
