@@ -119,11 +119,19 @@ export async function createRegions(heightAt) {
     const provinceFocus = v.focusProvince
     const cityFocus = v.focusCity
     const countyFocus = v.focusCounty
-    const level = v.model ? (layers.counties ? 2 : 1) : countyFocus || cityFocus ? 2 : provinceFocus ? 1 : 0
+    const level = v.model
+      ? v.region?.level > 0 || layers.countyBorders || layers.countyNames
+        ? 2
+        : 1
+      : countyFocus || cityFocus
+        ? 2
+        : provinceFocus
+          ? 1
+          : 0
     $('boundary-level').textContent = levels[level]
     paths.clear()
     const districts = []
-    if (!layers.borders) {
+    if (!layers.provinceBorders && !layers.cityBorders && !layers.countyBorders) {
       select(null)
       return districts
     }
@@ -135,20 +143,21 @@ export async function createRegions(heightAt) {
       if (!region || !isWithin(region, v.region)) return
       if (!visible[group].includes(region)) visible[group].push(region)
     }
-    for (const region of groups[0]) add('province', region)
+    if (layers.provinceBorders) for (const region of groups[0]) add('province', region)
     if (provinceFocus) {
       const cities = groups[1].filter((region) => region.parent === provinceFocus)
-      for (const region of cities) add('city', region)
+      if (layers.cityBorders) for (const region of cities) add('city', region)
       // Municipalities have counties directly below the province.
       if (!cities.length) {
-        for (const region of groups[2]) if (region.parent === provinceFocus) add('county', region)
+        if (layers.countyBorders) for (const region of groups[2]) if (region.parent === provinceFocus) add('county', region)
       }
     }
-    if (cityFocus) for (const region of groups[2]) if (region.parent === cityFocus) add('county', region)
-    if (v.model && layers.counties && v.region) for (const region of groups[2]) if (isWithin(region, v.region)) add('county', region)
+    if (cityFocus && layers.countyBorders) for (const region of groups[2]) if (region.parent === cityFocus) add('county', region)
+    if (v.model && layers.countyBorders && v.region) for (const region of groups[2]) if (isWithin(region, v.region)) add('county', region)
     if (countyFocus) add('county', countyFocus)
     if (v.region && !visible.province.includes(v.region) && !visible.city.includes(v.region) && !visible.county.includes(v.region)) {
-      add(v.region.level === 0 ? 'province' : v.region.level === 1 ? 'city' : 'county', v.region)
+      const group = v.region.level === 0 ? 'province' : v.region.level === 1 ? 'city' : 'county'
+      if ((group === 'province' && layers.provinceBorders) || (group === 'city' && layers.cityBorders) || (group === 'county' && layers.countyBorders)) add(group, v.region)
     }
 
     ctx.save()

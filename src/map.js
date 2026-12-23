@@ -116,18 +116,26 @@ function annotate(ctx, v, places, regions, layers, districts, waterNames) {
   }
   ctx.textBaseline = 'middle'
   ctx.lineJoin = 'round'
-  // Paint geographic names before administrative captions reserve space, so
-  // the names layer remains useful instead of being fully collision-filtered.
   if (layers.names) drawNames(ctx, v, waterNames, boxes, text, available, size)
 
-  // The isolated model always opens its administrative children, even if
-  // the parent geometry is unusually narrow in the current projection.
+  const labelProvince = (region, marker = false, force = false) =>
+    layers.provinceNames && labelRegion(region, '#d8f2ff', `600 ${small ? 10 : 11}px sans-serif`, marker, 14, force)
+  const labelCity = (region, marker = false) =>
+    layers.cityNames && labelRegion(region, '#effaff', '600 12px sans-serif', marker)
+  const labelCounty = (region) => layers.countyNames && labelRegion(region, '#e9f8ff', '500 11px sans-serif')
+
   if (v.model && v.region) {
-    labelRegion(v.region, '#fff4c2', `700 ${size + 1}px sans-serif`, true, -14)
-    for (const region of regions.groups[2]) if (withinFocus(region)) labelRegion(region, '#e9f8ff', '500 11px sans-serif')
+    if (v.region.level === 0) {
+      if (layers.provinceNames) labelRegion(v.region, '#fff4c2', `700 ${size + 1}px sans-serif`, true, -14)
+      for (const region of regions.groups[1]) if (withinFocus(region)) labelCity(region, true)
+      for (const region of regions.groups[2]) if (withinFocus(region)) labelCounty(region)
+    } else if (v.region.level === 1) {
+      if (layers.cityNames) labelRegion(v.region, '#fff4c2', `700 ${size + 1}px sans-serif`, true, -14)
+      for (const region of regions.groups[2]) if (withinFocus(region)) labelCounty(region)
+    } else if (layers.countyNames) labelRegion(v.region, '#fff4c2', `700 ${size + 1}px sans-serif`, true, -14)
   } else if (!v.focusProvince && !v.focusCity) {
-    // Capitals are the most important overview anchors. Paint them before
-    // province captions so a province name never hides its capital marker.
+    // Capitals remain separate POI labels. Administrative province names use
+    // their own switch and are never coupled to the city marker layer.
     for (const p of places) {
       if (!layers.city || !p.capital || (v.region && !pointInRegion(v.region, p.x, p.y))) continue
       const [x, y] = v.screen(p.x, p.y, p.h)
@@ -145,24 +153,19 @@ function annotate(ctx, v, places, regions, layers, districts, waterNames) {
       ctx.stroke()
       text(p.name, x + 10, y + 1, 'white', `600 ${fs}px sans-serif`)
     }
-    for (const region of regions.groups[0]) labelRegion(region, '#d8f2ff', `600 ${small ? 10 : 11}px sans-serif`, false, 14, true)
+    for (const region of regions.groups[0]) labelProvince(region, false, true)
   } else if (v.focusCity) {
-    const city = v.focusCity
-    labelRegion(city, '#fff4c2', `700 ${size + 1}px sans-serif`, true, -14)
-    const counties = regions.groups[2].filter((region) => region.parent === city)
-    for (const region of counties) labelRegion(region, '#e9f8ff', '500 11px sans-serif')
+    if (layers.cityNames) labelRegion(v.focusCity, '#fff4c2', `700 ${size + 1}px sans-serif`, true, -14)
+    for (const region of regions.groups[2]) if (region.parent === v.focusCity) labelCounty(region)
   } else {
-    const province = v.focusProvince
-    labelRegion(province, '#fff4c2', `700 ${size + 1}px sans-serif`, true, -14)
-    const cities = regions.groups[1].filter((region) => region.parent === province)
-    const items = cities.length ? cities : regions.groups[2].filter((region) => region.parent === province)
-    for (const region of items) labelRegion(region, '#effaff', '600 12px sans-serif', true)
+    if (layers.provinceNames) labelRegion(v.focusProvince, '#fff4c2', `700 ${size + 1}px sans-serif`, true, -14)
+    for (const region of regions.groups[1]) if (region.parent === v.focusProvince) labelCity(region, true)
+    for (const region of regions.groups[2]) if (region.parent === v.focusProvince) labelCounty(region)
   }
 
-  // Preserve selected-area labels when a selected county/city is outside the
-  // automatic focus branch, and keep the old compact mobile behaviour.
   if (v.region && !v.focusCity && v.region.level > 0) {
-    labelRegion(v.region, '#fff4c2', `700 ${size}px sans-serif`, true, -14)
+    if (v.region.level === 1 && layers.cityNames) labelRegion(v.region, '#fff4c2', `700 ${size}px sans-serif`, true, -14)
+    if (v.region.level === 2 && layers.countyNames) labelRegion(v.region, '#fff4c2', `700 ${size}px sans-serif`, true, -14)
   }
 }
 
@@ -528,13 +531,23 @@ export async function createMap(layers) {
       pitch: v.pitch,
       zoom: v.zoom,
       exaggeration: v.exaggeration,
-      counties: layers.counties,
+      countyBorders: layers.countyBorders,
+      countyNames: layers.countyNames,
     }
-    // A province model starts with city borders only. A city/county model
-    // opens its next administrative level by default; the layer switch can
-    // still turn county borders off while the model is open.
-    layers.counties = region.level > 0
-    layers.sync?.('counties')
+    // A province model starts at city detail. A city/county model starts at
+    // county detail. The six administrative switches remain live and are
+    // restored exactly when the model closes.
+    if (region.level === 0) {
+      layers.countyBorders = false
+      layers.countyNames = false
+      layers.sync?.('countyBorders')
+      layers.sync?.('countyNames')
+    } else {
+      layers.countyBorders = true
+      layers.countyNames = true
+      layers.sync?.('countyBorders')
+      layers.sync?.('countyNames')
+    }
     v.model = buildModel(region, lines, layers)
     Object.assign(v, { x: region.cx, y: region.cy, z: region.h, exaggeration: v.exaggeration || 3 })
     $('model-name').textContent = region.name
@@ -548,8 +561,10 @@ export async function createMap(layers) {
   function exitModel() {
     if (!v.model) return
     stopZoom()
-    layers.counties = saved.counties
-    layers.sync?.('counties')
+    layers.countyBorders = saved.countyBorders
+    layers.countyNames = saved.countyNames
+    layers.sync?.('countyBorders')
+    layers.sync?.('countyNames')
     Object.assign(v, saved, { model: null })
     saved = background = null
     $('model-controls').hidden = true
@@ -643,7 +658,7 @@ export async function createMap(layers) {
   map.onpointerup = (e) => {
     if (
       tap &&
-      layers.borders &&
+      (layers.provinceBorders || layers.cityBorders || layers.countyBorders) &&
       Math.cos(v.pitch) > 0.095 &&
       Math.hypot(e.clientX - tap.clientX, e.clientY - tap.clientY) < 6
     ) {

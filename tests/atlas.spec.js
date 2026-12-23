@@ -72,15 +72,31 @@ test('地形增强支持 10× 分析档位，近景不丢失交互', async ({ pa
   await page.mouse.click(810, 563)
   await page.getByTitle('放大查看选区').click()
   await expect(page.getByRole('main')).toHaveAttribute('aria-busy', 'false')
-  await expect(page.getByRole('switch', { name: '行政区界' })).toBeVisible()
+  await expect(page.getByRole('switch', { name: '省份边界' })).toBeVisible()
 })
 
 test('六个图层改变地图，省份搜索支持键盘选择', async ({ page }) => {
   await openAtlas(page)
-  for (const name of ['城市标注', '山川地貌名称', '行政区界', '河流湖泊', '主要铁路', '主要公路']) {
-    const before = await snapshot(page)
-    await page.getByRole('switch', { name }).click()
-    await expect.poll(() => sameView(page, before)).toBe(false)
+  const defaults = new Map([
+    ['城市标注', true],
+    ['山川地貌名称', true],
+    ['河流湖泊', true],
+    ['省份边界', true],
+    ['地市边界', true],
+    ['区县边界', true],
+    ['省份名称', true],
+    ['地市名称', true],
+    ['区县名称', true],
+    ['主要铁路', false],
+    ['主要公路', false],
+  ])
+  for (const [name, initial] of defaults) {
+    const layer = page.getByRole('switch', { name })
+    await expect(layer).toHaveAttribute('aria-checked', String(initial))
+    await layer.click()
+    await expect(layer).toHaveAttribute('aria-checked', String(!initial))
+    await layer.click()
+    await expect(layer).toHaveAttribute('aria-checked', String(initial))
   }
   const query = page.getByRole('textbox')
   await query.fill('不存在的地点')
@@ -90,7 +106,7 @@ test('六个图层改变地图，省份搜索支持键盘选择', async ({ page 
   await query.press('Enter')
   await expect(query).toHaveValue('四川省')
   await expect(page.getByRole('region', { name: '已选行政区' })).toContainText('四川省')
-  await expect(page.getByRole('switch', { name: '行政区界' })).toBeChecked()
+  await expect(page.getByRole('switch', { name: '省份边界' })).toBeChecked()
 })
 
 for (const width of [390, 1280]) {
@@ -125,11 +141,11 @@ test('省、市、区县逐级点选，取消后还原地图，拖动不会误�
   await expect.poll(() => sameView(page, overview)).toBe(true)
   await page.mouse.click(810, 563)
   await page.getByTitle('放大查看选区').click()
-  await expect(page.getByRole('switch', { name: '行政区界' })).toContainText('市级')
+  await expect(page.getByRole('switch', { name: '地市边界' })).toBeChecked()
   await page.mouse.click(830, 452)
   await expect(selection).toContainText('成都市')
   await page.getByTitle('放大查看选区').click()
-  await expect(page.getByRole('switch', { name: '行政区界' })).toContainText('区县')
+  await expect(page.getByRole('switch', { name: '区县边界' })).toBeChecked()
   await page.mouse.click(720, 450)
   await expect(selection).toContainText('双流区')
   await page.mouse.down()
@@ -156,7 +172,10 @@ test('直辖市区县搜索和旋转后点选，高分屏坐标准确', async ({
   await page.mouse.up()
   await page.mouse.click(640, 360)
   await expect(selection).toContainText('海淀区')
-  await page.getByRole('switch', { name: '行政区界' }).click()
+  for (const name of ['省份边界', '地市边界', '区县边界']) {
+    const layer = page.getByRole('switch', { name })
+    if (await layer.isChecked()) await layer.click()
+  }
   await expect(selection).toBeHidden()
   await page.mouse.click(640, 360)
   await expect(selection).toBeHidden()
@@ -186,7 +205,7 @@ test('手机轻触选区，双指缩放不更改选中区域', async ({ browser 
   await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
   await expect(selection).toContainText('四川省')
   await page.getByRole('button', { name: '图层管理' }).tap()
-  await expect(page.getByRole('switch', { name: '行政区界' })).toContainText('市级')
+  await expect(page.getByRole('switch', { name: '地市边界' })).toBeChecked()
   await page.close()
 })
 

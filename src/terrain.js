@@ -205,7 +205,7 @@ function gpuRenderer(gl, images, ids, redraw) {
     const loading = details(v)
     gl.uniform4f(
       uniform('layers'),
-      +(layers.borders && !v.level),
+      +(layers.provinceBorders && !v.level),
       +(!v.level && layers.water),
       +(!v.level && layers.rail),
       +(!v.level && layers.road),
@@ -272,7 +272,7 @@ function flatRenderer(canvas, images, ids, redraw) {
   let previous
   return (v, layers) => {
     if (v.level) layers = {}
-    const key = JSON.stringify([layers.borders && v.level === 0, layers.water, layers.rail, layers.road])
+    const key = JSON.stringify([layers.provinceBorders && v.level === 0, layers.water, layers.rail, layers.road])
     if (previous !== key) {
       b.drawImage(images.relief, 0, 0)
       const img = b.getImageData(0, 0, width, height)
@@ -285,7 +285,7 @@ function flatRenderer(canvas, images, ids, redraw) {
         else if (layers.rail && r[i]) color = 0xf25159
         else if (layers.road && r[i + 1]) color = 0xffa52c
         else if (layers.water && g[i + 2]) color = 0x36caff
-        else if (v.level === 0 && layers.borders && g[i + 1]) color = 0xedebd8
+        else if (v.level === 0 && layers.provinceBorders && g[i + 1]) color = 0xedebd8
         else continue
         data[i] = color >> 16
         data[i + 1] = (color >> 8) & 255

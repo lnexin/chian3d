@@ -47,15 +47,31 @@ const icons = {
   train,
   road,
 }
-const layers = { city: true, names: true, water: true, borders: true, counties: false, rail: false, road: false }
+const layers = {
+  city: true,
+  names: true,
+  water: true,
+  provinceBorders: true,
+  cityBorders: true,
+  countyBorders: true,
+  provinceNames: true,
+  cityNames: true,
+  countyNames: true,
+  rail: false,
+  road: false,
+}
 const layerButtons = new Map()
-let map, borderSwitch
+let map
 for (const [key, name, icon, color] of [
   ['city', '城市标注', 'city', '#ffcc79'],
   ['names', '山川地貌名称', 'pin', '#97dcb9'],
   ['water', '河流湖泊', 'water', '#56baff'],
-  ['borders', '行政区界', 'borders', '#bab0ff'],
-  ['counties', '区县边界', 'borders', '#b9c8ff'],
+  ['provinceBorders', '省份边界', 'borders', '#bab0ff'],
+  ['cityBorders', '地市边界', 'borders', '#b9c8ff'],
+  ['countyBorders', '区县边界', 'borders', '#c5b8ff'],
+  ['provinceNames', '省份名称', 'pin', '#d8f2ff'],
+  ['cityNames', '地市名称', 'pin', '#effaff'],
+  ['countyNames', '区县名称', 'pin', '#e9f8ff'],
   ['rail', '主要铁路', 'train', '#fc8889'],
   ['road', '主要公路', 'road', '#ffb454'],
 ]) {
@@ -63,8 +79,7 @@ for (const [key, name, icon, color] of [
   btn.setAttribute('role', 'switch')
   btn.setAttribute('aria-checked', layers[key])
   btn.innerHTML = `<i data-icon="${icon}" style="--color:${color}"></i>${name}<span></span>`
-  if (key === 'borders') {
-    borderSwitch = btn
+  if (key === 'provinceBorders') {
     const level = document.createElement('small')
     level.id = 'boundary-level'
     level.setAttribute('aria-hidden', 'true')
@@ -143,7 +158,10 @@ function suggest() {
     button.onclick = () => {
       query.value = p.name
       closeSearch()
-      if (!layers.borders) borderSwitch.click()
+      if (!layers.provinceBorders && !layers.cityBorders && !layers.countyBorders) {
+        layers.provinceBorders = true
+        layerButtons.get('provinceBorders')?.setAttribute('aria-checked', true)
+      }
       map.locate(p)
       $('map').focus()
     }
