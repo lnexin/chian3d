@@ -358,7 +358,7 @@ export async function createMap(layers) {
           (((x - v.x) * v.s + (y - v.y) * v.c) * Math.cos(v.pitch) -
             (h - v.z) * v.lift * Math.sin(v.pitch)),
     ]
-    v.region = v.model || (!v.overview && v.zoom > 1.8) ? regions.current : null
+    v.region = v.model ? v.model.region : !v.overview && v.zoom > 1.8 ? regions.current : null
     const coverage = updateFocus()
     v.provinceCoverage = coverage.province
     v.cityCoverage = coverage.city
@@ -369,11 +369,13 @@ export async function createMap(layers) {
       ctx.clearRect(0, 0, v.w, v.h)
     }
     if (v.model) {
-      ocean.drawImage(background, 0, 0, v.w, v.h)
-      const shade = ocean.createRadialGradient(v.ox, v.oy, 0, v.ox, v.oy, v.h * 0.63)
-      shade.addColorStop(0, '#031021ee')
-      shade.addColorStop(1, '#03102188')
-      ocean.fillStyle = shade
+      // An isolated model gets a clean stage: the national background and its
+      // overlays must not leak into the region-only view.
+      const stage = ocean.createRadialGradient(v.ox, v.oy, 0, v.ox, v.oy, v.h * 0.7)
+      stage.addColorStop(0, '#102c3fee')
+      stage.addColorStop(0.62, '#071c2eee')
+      stage.addColorStop(1, '#031021ff')
+      ocean.fillStyle = stage
       ocean.fillRect(0, 0, v.w, v.h)
     } else backdrop(ocean, v, coasts)
     const loading = terrain.draw(v, layers)

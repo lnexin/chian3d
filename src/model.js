@@ -57,5 +57,5 @@ export function buildModel(region, drawLines, layers) {
   ctx.fill(shape, 'evenodd')
   ctx.clip(shape, 'evenodd')
   drawLines(ctx, { w: size, h: size, scale, screen, lift: 0, z: 0 }, { ...layers, names: false })
-  return { mask, sides: new Float32Array(sides), left, top, span, dx: region.dx, dy: region.dy }
+  return { region, mask, sides: new Float32Array(sides), left, top, span, dx: region.dx, dy: region.dy }
 }
