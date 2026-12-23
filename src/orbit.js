@@ -1,6 +1,6 @@
 // Project a unit sphere with the map's yaw and pitch. Only pointer samples
 // advance the trail: there is no separate animation loop or inertia.
-export function drawOrbit(ctx, v, trail) {
+export function drawOrbit(ctx, v, trail, center = null) {
   const r = Math.min(v.w * 0.37, v.h * 0.34)
   const front = new Path2D(),
     back = new Path2D()
@@ -29,7 +29,9 @@ export function drawOrbit(ctx, v, trail) {
   for (const lat of [-Math.PI / 4, 0, Math.PI / 4]) ring(null, lat)
 
   ctx.save()
-  ctx.translate(v.w / 2, v.h / 2)
+  const cx = center?.x ?? v.w / 2
+  const cy = center?.y ?? v.h / 2
+  ctx.translate(cx, cy)
 
   // A two-tone translucent shell keeps the trackball readable at steep
   // pitch angles. The lower hemisphere leans violet so it does not disappear
@@ -144,8 +146,8 @@ export function drawOrbit(ctx, v, trail) {
   // Map the entire viewport to the near half of the trackball. A drag
   // outside the rim must still produce a visible, correctly directed trace.
   function project([px, py]) {
-    const x = px - v.w / 2,
-      y = py - v.h / 2
+    const x = px - cx,
+      y = py - cy
     const k = r / Math.hypot(r, x, y)
     return [x * k, y * k]
   }

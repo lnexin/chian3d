@@ -335,7 +335,8 @@ export async function createMap(layers) {
     tiltSign = -1
   const orbitInfo = $('orbit-info')
   let wheel = null,
-    pivot = null
+    pivot = null,
+    orbitCenter = null
   function stopZoom() {
     wheel = null
   }
@@ -392,7 +393,7 @@ export async function createMap(layers) {
       annotate(labels, v, places, regions, layers, districts, waterNames)
     }
     if (trail.length) {
-      drawOrbit(labels, v, trail)
+      drawOrbit(labels, v, trail, orbitCenter)
       const yaw = ((Math.round(v.angle / rad) % 360) + 360) % 360
       orbitInfo.textContent = `方位 ${yaw}°  ·  俯仰 ${Math.round(v.pitch / rad)}°`
     }
@@ -623,7 +624,7 @@ export async function createMap(layers) {
   }
   const pointers = new Map()
   function endGesture() {
-    tap = pivot = null
+    tap = pivot = orbitCenter = null
     if (trail.length) {
       trail.length = 0
       update()
@@ -651,6 +652,13 @@ export async function createMap(layers) {
     tiltSign = fromCenter * Math.sign(v.pitch) < -v.h * 0.05 ? 1 : -1
     map.setPointerCapture(e.pointerId)
     pointers.set(e.pointerId, e)
+    // The trackball is anchored at the mouse-down point, matching the
+    // interaction model of a physical globe instead of always using the
+    // viewport center. Keep that anchor for the entire gesture so the
+    // rotation math and the visible orbit share one center.
+    orbitCenter = pointers.size === 1 && e.button === 0 && !e.shiftKey
+      ? { x: e.clientX, y: e.clientY }
+      : orbitCenter
     pivot = pointers.size === 1 && (e.shiftKey || e.button === 1) ? anchor(e.clientX, e.clientY) : null
     tap = pointers.size === 1 && e.button === 0 && !e.shiftKey && !v.model ? e : null
     if (!tap) lastTap = null
@@ -703,6 +711,7 @@ export async function createMap(layers) {
         y = e.clientY - other.clientY
       const midX = other.clientX + x / 2,
         midY = other.clientY + y / 2
+      orbitCenter = orbitCenter || { x: midX, y: midY }
       const point = anchor(midX - dx / 2, midY - dy / 2)
       zoom(Math.hypot(x, y) / Math.max(1, Math.hypot(x - dx, y - dy)))
       const yaw = Math.atan2(y, x) - Math.atan2(y - dy, x - dx)
